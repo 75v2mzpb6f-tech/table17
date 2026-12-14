@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Table de 17 — Évaluation</title>
+
+    <!-- Police Inter pour une lisibilité optimale sur mobile -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Configuration mobile-first : pas de zoom double-tap ni de débordement */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            overscroll-behavior: none;
+        }
+
+        /* Hauteur dynamique exacte du viewport mobile */
+        .app-shell {
+            height: 100vh;
+            height: 100dvh;
+        }
+
+        /* Chiffres à largeur fixe pour un chronomètre stable */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Animation douce d'apparition */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+
+        /* Retour tactile net sur le pavé numérique */
+        .keypad-btn {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: transform 0.08s ease, background-color 0.12s ease;
+        }
+        .keypad-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="antialiased bg-slate-50 text-slate-900 select-none overflow-hidden">
+
+    <!-- Conteneur principal centré (calibré pour smartphone) -->
+    <div id="app" class="app-shell w-full max-w-md mx-auto flex flex-col relative bg-slate-50">
+
+        <!-- ========================================================= -->
+        <!-- ÉCRAN 1 : ACCUEIL                                         -->
+        <!-- ========================================================= -->
+        <section id="screen-home" class="flex-1 flex flex-col justify-between p-6 animate-fade-in">
+            <!-- Titre et présentation minimaliste -->
+            <main class="flex-1 flex flex-col items-center justify-center text-center px-2">
+                <div class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center mb-6 font-extrabold text-2xl tracking-tight">
+                    ×17
+                </div>
+                <h1 class="text-4xl font-extrabold tracking-tight text-slate-900 mb-3">
+                    Table de 17
+                </h1>
+                <p class="text-slate-500 text-base font-medium">
+                    10 calculs uniques &bull; 8 secondes par réponse
+                </p>
+            </main>
+
+            <!-- Bouton principal en bas d'écran -->
+            <footer class="pb-4">
+                <button
+                    type="button"
+                    id="btn-start"
+                    class="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold text-lg shadow-md transition"
+                >
+                    Commencer
+                </button>
+            </footer>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ÉCRAN 2 : ÉVALUATION (100% HAUTEUR, SANS DÉFILEMENT)      -->
+        <!-- ========================================================= -->
+        <section id="screen-quiz" class="hidden flex-1 flex flex-col justify-between p-4 sm:p-5 h-full">
+            <!-- Barre de progression et chronomètre visible -->
+            <header class="space-y-3 pt-1">
+                <div class="flex items-center justify-between">
+                    <span id="quiz-progress" class="text-sm font-semibold text-slate-600 tabular-nums bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                        1 / 10
+                    </span>
+                    <div id="timer-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 transition-colors duration-150">
+                        <svg id="timer-icon" class="w-4 h-4 text-blue-600 transition-colors duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <polyline points="12 7 12 12 15 14"></polyline>
+                        </svg>
+                        <span id="timer-text" class="text-base font-bold tabular-nums text-slate-900 transition-colors duration-150">
+                            8.0 s
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Barre visuelle du compte à rebours -->
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                        id="timer-bar"
+                        class="h-full bg-blue-600 rounded-full transition-colors duration-150"
+                        style="width: 100%;"
+                    ></div>
+                </div>
+            </header>
+
+            <!-- Calcul courant et zone de saisie visuelle -->
+            <main class="flex-1 flex flex-col items-center justify-center py-2">
+                <div id="question-text" class="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-900 tabular-nums mb-6">
+                    17 × 1 =
+                </div>
+
+                <!-- Affichage de la réponse (pas d'<input> pour ne pas ouvrir le clavier natif) -->
+                <div
+                    id="answer-box"
+                    class="w-full max-w-[220px] h-16 sm:h-20 rounded-2xl bg-white border-2 border-slate-200 flex items-center justify-center shadow-sm transition-all duration-150"
+                >
+                    <span id="answer-display" class="text-4xl font-bold tabular-nums text-slate-900 tracking-wide"></span>
+                </div>
+
+                <!-- Retour visuel rapide -->
+                <div id="feedback-label" class="h-6 mt-2.5 text-sm font-semibold opacity-0 transition-opacity duration-150">
+                    &nbsp;
+                </div>
+            </main>
+
+            <!-- Pavé numérique tactile intégré (grille 3×4) -->
+            <footer class="pb-1">
+                <div id="keypad" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    <button type="button" data-key="1" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">1</button>
+                    <button type="button" data-key="2" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">2</button>
+                    <button type="button" data-key="3" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">3</button>
+
+                    <button type="button" data-key="4" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">4</button>
+                    <button type="button" data-key="5" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">5</button>
+                    <button type="button" data-key="6" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">6</button>
+
+                    <button type="button" data-key="7" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">7</button>
+                    <button type="button" data-key="8" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">8</button>
+                    <button type="button" data-key="9" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">9</button>
+
+                    <button
+                        type="button"
+                        data-key="backspace"
+                        aria-label="Effacer"
+                        class="keypad-btn h-14 sm:h-16 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 active:bg-slate-200 flex items-center justify-center text-xl font-semibold"
+                    >
+                        ⌫
+                    </button>
+                    <button type="button" data-key="0" class="keypad-btn h-14 sm:h-16 rounded-2xl bg-white border border-slate-200 shadow-sm text-2xl font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100">0</button>
+                    <button
+                        type="button"
+                        data-key="enter"
+                        aria-label="Valider"
+                        class="keypad-btn h-14 sm:h-16 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm flex items-center justify-center text-2xl font-bold"
+                    >
+                        ✓
+                    </button>
+                </div>
+            </footer>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ÉCRAN 3 : BILAN                                           -->
+        <!-- ========================================================= -->
+        <section id="screen-summary" class="hidden flex-1 flex flex-col h-full p-5 animate-fade-in overflow-hidden">
+            <!-- En-tête du bilan -->
+            <header class="flex items-center justify-between mb-4 shrink-0">
+                <h2 class="text-xl font-bold text-slate-900">Bilan</h2>
+            </header>
+
+            <!-- Cartes de score et temps moyen -->
+            <div class="grid grid-cols-2 gap-3 mb-4 shrink-0">
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
+                    <div class="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">Score</div>
+                    <div id="summary-score" class="text-3xl font-extrabold text-slate-900 tabular-nums">0 / 10</div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
+                    <div class="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">Temps moyen</div>
+                    <div id="summary-avg-time" class="text-3xl font-extrabold text-blue-600 tabular-nums">0.0 s</div>
+                </div>
+            </div>
+
+            <!-- Liste scrollable des 10 calculs effectués -->
+            <div id="summary-list" class="flex-1 overflow-y-auto pr-1 -mr-1 space-y-2 mb-4">
+                <!-- Généré dynamiquement -->
+            </div>
+
+            <!-- Bouton Recommencer -->
+            <footer class="shrink-0 pt-1">
+                <button
+                    type="button"
+                    id="btn-restart"
+                    class="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold text-lg shadow-md transition"
+                >
+                    Recommencer
+                </button>
+            </footer>
+        </section>
+
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LOGIQUE JAVASCRIPT                                        -->
+    <!-- ========================================================= -->
+    <script>
+        (function () {
+            'use strict';
+
+            /**
+             * Paramètres de l'évaluation de la table de 17
+             */
+            const TABLE_BASE = 17;
+            const TOTAL_QUESTIONS = 10;
+            const TIME_LIMIT_MS = 8000;      // 8 secondes par calcul
+            const FEEDBACK_DELAY_MS = 500;   // Pause visuelle avant calcul suivant
+            const MAX_DIGITS = 3;            // 17 × 10 = 170 (3 chiffres max)
+
+            /**
+             * État interne de l'application
+             */
+            const state = {
+                screen: 'home',              // 'home' | 'quiz' | 'summary'
+                questions: [],               // Ordre aléatoire unique [1..10]
+                currentIndex: 0,
+                currentInput: '',
+                results: [],
+                isLocked: false,
+                timerStart: 0,
+                rafId: null,
+                timeoutId: null,
+                nextTimeoutId: null
+            };
+
+            /**
+             * Références aux éléments DOM
+             */
+            const dom = {
+                screenHome: document.getElementById('screen-home'),
+                screenQuiz: document.getElementById('screen-quiz'),
+                screenSummary: document.getElementById('screen-summary'),
+
+                btnStart: document.getElementById('btn-start'),
+                btnRestart: document.getElementById('btn-restart'),
+
+                quizProgress: document.getElementById('quiz-progress'),
+                timerText: document.getElementById('timer-text'),
+                timerIcon: document.getElementById('timer-icon'),
+                timerBar: document.getElementById('timer-bar'),
+                timerBadge: document.getElementById('timer-badge'),
+
+                questionText: document.getElementById('question-text'),
+                answerBox: document.getElementById('answer-box'),
+                answerDisplay: document.getElementById('answer-display'),
+                feedbackLabel: document.getElementById('feedback-label'),
+                keypad: document.getElementById('keypad'),
+
+                summaryScore: document.getElementById('summary-score'),
+                summaryAvgTime: document.getElementById('summary-avg-time'),
+                summaryList: document.getElementById('summary-list')
+            };
+
+            /**
+             * Mélange Fisher-Yates : chaque calcul de 17 × 1 à 17 × 10 apparaît une seule fois
+             */
+            function shuffleFisherYates(array) {
+                const arr = array.slice();
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const temp = arr[i];
+                    arr[i] = arr[j];
+                    arr[j] = temp;
+                }
+                return arr;
+            }
+
+            /**
+             * Affiche uniquement l'écran demandé
+             */
+            function showScreen(screenName) {
+                state.screen = screenName;
+                dom.screenHome.classList.toggle('hidden', screenName !== 'home');
+                dom.screenQuiz.classList.toggle('hidden', screenName !== 'quiz');
+                dom.screenSummary.classList.toggle('hidden', screenName !== 'summary');
+            }
+
+            /**
+             * Démarre une nouvelle session complète de 10 calculs
+             */
+            function startQuiz() {
+                stopTimer();
+                if (state.nextTimeoutId !== null) {
+                    clearTimeout(state.nextTimeoutId);
+                    state.nextTimeoutId = null;
+                }
+                const multipliers = [];
+                for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+                    multipliers.push(i);
+                }
+
+                state.questions = shuffleFisherYates(multipliers);
+                state.currentIndex = 0;
+                state.results = [];
+                state.currentInput = '';
+                state.isLocked = false;
+
+                showScreen('quiz');
+                loadQuestion();
+            }
+
+            /**
+             * Affiche le calcul courant et lance le timer de 8 secondes
+             */
+            function loadQuestion() {
+                const multiplier = state.questions[state.currentIndex];
+                state.currentInput = '';
+                state.isLocked = false;
+
+                dom.quizProgress.textContent = (state.currentIndex + 1) + ' / ' + TOTAL_QUESTIONS;
+                dom.questionText.textContent = TABLE_BASE + ' × ' + multiplier + ' =';
+                dom.answerDisplay.textContent = '';
+
+                // Réinitialisation visuelle de la zone de réponse
+                dom.answerBox.className =
+                    'w-full max-w-[220px] h-16 sm:h-20 rounded-2xl bg-white border-2 border-slate-200 flex items-center justify-center shadow-sm transition-all duration-150';
+                dom.answerDisplay.className = 'text-4xl font-bold tabular-nums text-slate-900 tracking-wide';
+                dom.feedbackLabel.style.opacity = '0';
+                dom.feedbackLabel.innerHTML = '&nbsp;';
+
+                startTimer();
+            }
+
+            /**
+             * Démarre le compte à rebours fluide de 8.0 s à 0.0 s
+             * Combine setTimeout (garantie stricte des 8 s) et requestAnimationFrame (affichage fluide)
+             */
+            function startTimer() {
+                stopTimer();
+                state.timerStart = Date.now();
+                updateTimerVisuals(TIME_LIMIT_MS);
+
+                // Sécurité stricte : déclenche le passage au calcul suivant exactement à 8 secondes
+                state.timeoutId = setTimeout(function () {
+                    evaluateCurrentAnswer(true);
+                }, TIME_LIMIT_MS);
+
+                function tick() {
+                    if (state.isLocked) return;
+
+                    const elapsed = Date.now() - state.timerStart;
+                    const remaining = Math.min(TIME_LIMIT_MS, Math.max(0, TIME_LIMIT_MS - elapsed));
+
+                    updateTimerVisuals(remaining);
+
+                    if (remaining <= 0) {
+                        evaluateCurrentAnswer(true);
+                        return;
+                    }
+
+                    state.rafId = requestAnimationFrame(tick);
+                }
+
+                state.rafId = requestAnimationFrame(tick);
+            }
+
+            /**
+             * Arrête l'animation et le délai strict du timer
+             */
+            function stopTimer() {
+                if (state.rafId !== null) {
+                    cancelAnimationFrame(state.rafId);
+                    state.rafId = null;
+                }
+                if (state.timeoutId !== null) {
+                    clearTimeout(state.timeoutId);
+                    state.timeoutId = null;
+                }
+            }
+
+            /**
+             * Passe au calcul suivant ou affiche le bilan final
+             */
+            function goToNextQuestion() {
+                state.nextTimeoutId = null;
+                state.currentIndex += 1;
+                if (state.currentIndex < TOTAL_QUESTIONS) {
+                    loadQuestion();
+                } else {
+                    renderSummary();
+                    showScreen('summary');
+                }
+            }
+
+            /**
+             * Met à jour le texte, la barre et les alertes visuelles du timer
+             */
+            function updateTimerVisuals(remainingMs) {
+                const seconds = remainingMs / 1000;
+                const percent = (remainingMs / TIME_LIMIT_MS) * 100;
+
+                dom.timerText.textContent = seconds.toFixed(1) + ' s';
+                dom.timerBar.style.width = percent + '%';
+
+                if (seconds < 1.5) {
+                    dom.timerBar.className = 'h-full bg-red-600 rounded-full transition-colors duration-150';
+                    dom.timerText.className = 'text-base font-bold tabular-nums text-red-600 transition-colors duration-150';
+                    dom.timerIcon.setAttribute('class', 'w-4 h-4 text-red-600 transition-colors duration-150');
+                    dom.timerBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 transition-colors duration-150';
+                } else if (seconds < 3.0) {
+                    dom.timerBar.className = 'h-full bg-orange-500 rounded-full transition-colors duration-150';
+                    dom.timerText.className = 'text-base font-bold tabular-nums text-orange-600 transition-colors duration-150';
+                    dom.timerIcon.setAttribute('class', 'w-4 h-4 text-orange-500 transition-colors duration-150');
+                    dom.timerBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 transition-colors duration-150';
+                } else {
+                    dom.timerBar.className = 'h-full bg-blue-600 rounded-full transition-colors duration-150';
+                    dom.timerText.className = 'text-base font-bold tabular-nums text-slate-900 transition-colors duration-150';
+                    dom.timerIcon.setAttribute('class', 'w-4 h-4 text-blue-600 transition-colors duration-150');
+                    dom.timerBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 transition-colors duration-150';
+                }
+            }
+
+            /**
+             * Évalue la réponse (validée par l'utilisateur ou à la fin des 8 secondes)
+             */
+            function evaluateCurrentAnswer(isTimeout) {
+                if (state.isLocked) return;
+                state.isLocked = true;
+                stopTimer();
+
+                const multiplier = state.questions[state.currentIndex];
+                const expected = TABLE_BASE * multiplier;
+                const elapsedMs = isTimeout
+                    ? TIME_LIMIT_MS
+                    : Math.min(TIME_LIMIT_MS, Math.max(0, Date.now() - state.timerStart));
+                const timeSeconds = elapsedMs / 1000;
+
+                const hasInput = state.currentInput.length > 0;
+                const userAnswer = hasInput ? parseInt(state.currentInput, 10) : null;
+                const isCorrect = !isTimeout && hasInput && userAnswer === expected;
+
+                state.results.push({
+                    multiplier: multiplier,
+                    expected: expected,
+                    userAnswer: userAnswer,
+                    isCorrect: isCorrect,
+                    isTimeout: Boolean(isTimeout),
+                    timeSeconds: timeSeconds
+                });
+
+                // Si les 8 secondes sont écoulées, on passe immédiatement à un autre calcul
+                if (isTimeout) {
+                    updateTimerVisuals(0);
+                    goToNextQuestion();
+                    return;
+                }
+
+                // Retour visuel immédiat lors d'une validation manuelle
+                if (isCorrect) {
+                    dom.answerBox.className =
+                        'w-full max-w-[220px] h-16 sm:h-20 rounded-2xl bg-green-50 border-2 border-green-600 flex items-center justify-center shadow-sm transition-all duration-150';
+                    dom.answerDisplay.className = 'text-4xl font-bold tabular-nums text-green-600 tracking-wide';
+                    dom.feedbackLabel.textContent = 'Correct';
+                    dom.feedbackLabel.className = 'h-6 mt-2.5 text-sm font-semibold text-green-600 transition-opacity duration-150';
+                    dom.feedbackLabel.style.opacity = '1';
+                } else {
+                    dom.answerBox.className =
+                        'w-full max-w-[220px] h-16 sm:h-20 rounded-2xl bg-red-50 border-2 border-red-600 flex items-center justify-center shadow-sm transition-all duration-150';
+                    dom.answerDisplay.className = 'text-4xl font-bold tabular-nums text-red-600 tracking-wide';
+                    dom.feedbackLabel.textContent = 'Réponse : ' + expected;
+                    dom.feedbackLabel.className = 'h-6 mt-2.5 text-sm font-semibold text-red-600 transition-opacity duration-150';
+                    dom.feedbackLabel.style.opacity = '1';
+                }
+
+                // Transition vers le calcul suivant ou vers le bilan
+                state.nextTimeoutId = setTimeout(goToNextQuestion, FEEDBACK_DELAY_MS);
+            }
+
+            /**
+             * Gère les appuis sur le pavé numérique ou le clavier physique
+             */
+            function handleInputKey(key) {
+                if (state.screen !== 'quiz' || state.isLocked) return;
+
+                if (key === 'backspace') {
+                    if (state.currentInput.length > 0) {
+                        state.currentInput = state.currentInput.slice(0, -1);
+                        dom.answerDisplay.textContent = state.currentInput;
+                    }
+                    return;
+                }
+
+                if (key === 'enter') {
+                    if (state.currentInput.length > 0) {
+                        evaluateCurrentAnswer(false);
+                    }
+                    return;
+                }
+
+                if (/^[0-9]$/.test(key) && state.currentInput.length < MAX_DIGITS) {
+                    state.currentInput += key;
+                    dom.answerDisplay.textContent = state.currentInput;
+                }
+            }
+
+            /**
+             * Affiche le bilan détaillé des 10 calculs
+             */
+            function renderSummary() {
+                const correctCount = state.results.filter(function (r) { return r.isCorrect; }).length;
+                const totalTime = state.results.reduce(function (acc, r) { return acc + r.timeSeconds; }, 0);
+                const avgTime = state.results.length > 0 ? totalTime / state.results.length : 0;
+
+                dom.summaryScore.textContent = correctCount + ' / ' + TOTAL_QUESTIONS;
+                dom.summaryScore.className = correctCount >= 8
+                    ? 'text-3xl font-extrabold text-green-600 tabular-nums'
+                    : 'text-3xl font-extrabold text-slate-900 tabular-nums';
+
+                dom.summaryAvgTime.textContent = avgTime.toFixed(1) + ' s';
+
+                dom.summaryList.innerHTML = state.results.map(function (item) {
+                    const statusBadge = item.isCorrect
+                        ? '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-100 text-green-600 text-xs font-bold shrink-0">✓</span>'
+                        : '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-600 text-xs font-bold shrink-0">✕</span>';
+
+                    let answerDetail = '';
+                    if (item.isCorrect) {
+                        answerDetail = '<span class="font-bold text-green-600 tabular-nums">' + item.userAnswer + '</span>';
+                    } else if (item.isTimeout) {
+                        answerDetail =
+                            '<span class="text-xs font-medium text-red-600">Temps écoulé</span>' +
+                            '<span class="text-xs text-slate-400 mx-1">&rarr;</span>' +
+                            '<span class="font-bold text-slate-900 tabular-nums">' + item.expected + '</span>';
+                    } else {
+                        answerDetail =
+                            '<span class="font-semibold text-red-600 line-through tabular-nums">' + item.userAnswer + '</span>' +
+                            '<span class="text-xs text-slate-400 mx-1">&rarr;</span>' +
+                            '<span class="font-bold text-slate-900 tabular-nums">' + item.expected + '</span>';
+                    }
+
+                    return (
+                        '<div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm">' +
+                            '<div class="flex items-center gap-3">' +
+                                statusBadge +
+                                '<span class="font-bold text-slate-900 tabular-nums text-base">' +
+                                    TABLE_BASE + ' × ' + item.multiplier + ' =' +
+                                '</span>' +
+                            '</div>' +
+                            '<div class="flex items-center gap-3">' +
+                                '<div class="text-right text-sm flex items-center">' + answerDetail + '</div>' +
+                                '<span class="text-xs font-medium text-slate-400 tabular-nums w-10 text-right">' +
+                                    item.timeSeconds.toFixed(1) + ' s' +
+                                '</span>' +
+                            '</div>' +
+                        '</div>'
+                    );
+                }).join('');
+            }
+
+            /**
+             * Branchement des événements (clics, pavé numérique et clavier)
+             */
+            dom.btnStart.addEventListener('click', startQuiz);
+            dom.btnRestart.addEventListener('click', startQuiz);
+
+            dom.keypad.addEventListener('click', function (event) {
+                const btn = event.target.closest('button[data-key]');
+                if (!btn) return;
+                handleInputKey(btn.getAttribute('data-key'));
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (state.screen !== 'quiz') return;
+
+                if (event.key >= '0' && event.key <= '9') {
+                    event.preventDefault();
+                    handleInputKey(event.key);
+                } else if (event.key === 'Backspace') {
+                    event.preventDefault();
+                    handleInputKey('backspace');
+                } else if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handleInputKey('enter');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
